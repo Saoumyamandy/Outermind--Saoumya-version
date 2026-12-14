@@ -338,6 +338,7 @@ function render() {
   fitOrganizeGraph();
   renderImportTutorial();
   if (page === 'Collect' && !query) updateCollectCount();
+  window.dispatchEvent(new Event('outermind:rendered'));
 }
 function dialog(html, submit) {
   const form = $('form');

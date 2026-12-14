@@ -127,6 +127,8 @@ function fontSpecimen(ref) {
 
 function organizeArt(ref, part = '') {
   const kind = part || ref.kind;
+  const crop = part && ref.photo && referenceParts(ref).find(item => item.kind === part && item.region);
+  if (crop && typeof cropArt === 'function') return cropArt(ref, crop);
   if (ref.photo) return art(ref);
   const prototype=ref.prototypeId && maintain.get(ref.prototypeId);
   if(prototype) return '<div class="organize-art prototype-cover" aria-hidden="true">'+prototypeViews.screen(prototype,0)+'</div>';
@@ -232,10 +234,11 @@ function organizeDetail(ref) {
   return `<div class="organize-detail ${organizeMeaning ? 'meaning-view' : ''}">
     <div class="organize-heading-row">${organizeButton('← Library','back')}${organizeButton('Edit reference','edit-reference')}</div>
     <div class="organize-detail-columns"><div class="stack organize-detail-main">
-      ${preview?.[3] === 'video' ? '<video class="reference-recording" controls playsinline preload="none" poster="library-assets/video-timeline.jpg" aria-label="Library walkthrough recording" src="library-assets/mobbin-screen-recording.mp4"></video>' : organizeArt(ref)}
+      ${ref.photo && typeof cropEditor === 'function' ? cropEditor(ref) : preview?.[3] === 'video' ? '<video class="reference-recording" controls playsinline preload="none" poster="library-assets/video-timeline.jpg" aria-label="Library walkthrough recording" src="library-assets/mobbin-screen-recording.mp4"></video>' : organizeArt(ref)}
       ${preview ? `<small class="organize-preview-credit">Preview · ${preview[1] ? `<a href="${escape(preview[1])}" target="_blank" rel="noopener noreferrer">${escape(preview[2])}</a>` : escape(preview[2])}</small>` : ''}
       <header><h1>${escape(ref.subject || ref.title)}</h1><p class="muted">${escape([ref.kind,ref.source].filter(Boolean).join(' · '))}</p></header>
       ${ref.prototypeId && maintain.get(ref.prototypeId)?'<div class="row"><button type="button" class="primary" data-preview-project="'+escape(ref.prototypeId)+'">Open prototype</button></div>':''}
+      ${typeof cropPartsSection === 'function' ? cropPartsSection(ref) : ''}
       <div class="organize-note"><small>Your note</small><p>${escape(ref.reason || 'No note yet.')}</p></div>
       <div class="organize-note origin"><small>Where it’s from</small><p>${escape(ref.sourceContext || ref.credit || ref.source || 'No source recorded.')}</p>${collectSourceLink(ref.sourceUrl || ref.source)}</div>
       ${ref.text ? `<pre>${escape(ref.text)}</pre>` : ''}${ref.fileName ? button('Download ' + ref.fileName,'collect-download',ref.id) : ''}
@@ -367,7 +370,7 @@ function organizeFieldDialog(ref, action, index) {
     const part = parts[index] || {};
     return dialog(`<div class="stack"><h2>${adding ? 'Add part' : 'Edit part'}</h2><label>Part${select('kind',part.kind || ref.kind,kinds)}</label>
       <label>Note<textarea name="note">${escape(part.note)}</textarea></label>${dialogButtons('Save part')}</div>`, data => {
-      const item = {kind:data.get('kind'),note:data.get('note').trim()};
+      const item = {...part,kind:data.get('kind'),note:data.get('note').trim()};
       if (adding) parts.push(item);
       else parts[index] = item;
       return updateOrganizedReference(ref,{parts});
