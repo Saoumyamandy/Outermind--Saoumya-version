@@ -190,8 +190,8 @@ function traitTag(ref, row, t) {
   const dot = t.c ? `<i style="background:${escape(t.c)}" aria-hidden="true"></i>` : '';
   const findable = t.region || t.c;
   const word = `<button type="button" class="trait-word" data-trait="show" data-row="${escape(row)}" data-w="${escape(t.w)}" aria-pressed="${shown}"
-    title="${findable ? 'Show it on the image' : 'Mark where it is on the image'}">${dot}${escape(t.w)}</button>`;
-  return `<span class="trait ${crossed ? 'is-crossed' : ''} ${shown ? 'is-shown' : ''} ${t.region ? 'has-region' : ''}" data-key="${escape(key)}">${word}
+    title="${t.why ? 'Suggested: ' + escape(t.why) : findable ? 'Show it on the image' : 'Mark where it is on the image'}">${dot}${escape(t.w)}</button>`;
+  return `<span class="trait ${t.k ? 'is-suggested' : ''} ${crossed ? 'is-crossed' : ''} ${shown ? 'is-shown' : ''} ${t.region ? 'has-region' : ''}" data-key="${escape(key)}">${word}
     <button type="button" class="trait-x" data-trait="${crossed ? 'restore' : 'cross'}" data-row="${escape(row)}" data-w="${escape(t.w)}" aria-label="${crossed ? 'Add back' : 'Cross out'} ${escape(t.w)}">${crossed ? '+' : '×'}</button></span>`;
 }
 

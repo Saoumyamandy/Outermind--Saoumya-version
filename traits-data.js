@@ -67,5 +67,11 @@ const starterStyles = [
   { id: 'style-market-colour', name: 'Market colour', refs: ['ref-26', 'ref-29', 'ref-30', 'ref-12'], keep: [], avoid: [], created: '2026-03-20', versions: [
     { v: 'v1', date: '2026-03-20', change: 'Made from the flower seller' },
     { v: 'v2', date: '2026-12-03', change: 'Added turquoise and handmade; dropped bright' },
-    { v: 'v3', date: '2026-12-14', change: 'Added quiet after the landing page' }] }
+    { v: 'v3', date: '2026-12-14', change: 'Added quiet after the landing page' }] },
+  { id: 'style-quiet-paper', name: 'Quiet paper', refs: ['ref-16', 'ref-19', 'ref-24', 'ref-01'], keep: [], avoid: [], created: '2026-12-14', versions: [
+    { v: 'v1', date: '2026-12-14', change: 'Made from the pencil apples and the hand-bound book' }] },
+  { id: 'style-print-shop', name: 'Print shop colour', refs: ['ref-02', 'ref-20', 'ref-21', 'ref-17'], keep: [], avoid: [], created: '2026-12-14', versions: [
+    { v: 'v1', date: '2026-12-14', change: 'Made from the riso tiles and the school chart' }] },
+  { id: 'style-film-candid', name: 'Film candid', refs: ['ref-05', 'ref-09', 'ref-32', 'ref-03'], keep: [], avoid: [], created: '2026-12-14', versions: [
+    { v: 'v1', date: '2026-12-14', change: 'Made from the contact sheet and the photo essay' }] }
 ];

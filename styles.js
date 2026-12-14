@@ -6,6 +6,14 @@
 
 if (!Array.isArray(db.styles)) db.styles = typeof starterStyles !== 'undefined' ? starterStyles.map(s => ({ ...s, refs: [...s.refs], versions: [...s.versions] })) : [];
 let styleOpenId = '';
+// Starter styles added after someone's library was saved still show up once.
+if (typeof starterStyles !== 'undefined') {
+  db.styleSeeds = db.styleSeeds || db.styles.map(s => s.id);
+  for (const seed of starterStyles) if (!db.styleSeeds.includes(seed.id)) {
+    db.styleSeeds.push(seed.id);
+    if (!db.styles.some(s => s.id === seed.id)) db.styles.push({ ...seed, refs: [...seed.refs], versions: [...seed.versions] });
+  }
+}
 
 const styleRefs = style => style.refs.map(id => db.refs.find(r => r.id === id)).filter(Boolean);
 const slugify = text => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'style';
@@ -25,21 +33,25 @@ function styleSummary(style) {
     if (t.c && !palette.some(p => deltaE(p.c, t.c) < 12)) palette.push({ ...t, from: ref.title });
   }
   const counts = new Map();
-  for (const ref of refs) for (const row of ['Mood', 'Composition', 'Light', 'Texture']) for (const t of liveTraits(ref, row)) {
+  for (const ref of refs) for (const row of ['Mood', 'Composition', 'Light', 'Texture']) for (const t of liveTraits(ref, row).filter(t => !t.k)) {
     const key = `${row}:${t.w}`; counts.set(key, (counts.get(key) || 0) + 1);
   }
   const keepAuto = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([key]) => key.split(':')[1]);
   const avoidAuto = [...new Set(refs.flatMap(ref => (ref.crossed || []).filter(k => !k.startsWith('Subject:') && !k.startsWith('Colour:')).map(k => k.split(':')[1])))];
   const notes = refs.flatMap(ref => [ref.reason ? `“${ref.reason}” (${ref.title})` : '', ...(ref.voice || []).filter(v => v.text).map(v => `“${v.text}” (voice, ${ref.title})`)]).filter(Boolean);
+  const pal = palette.slice(0, 6);
   return {
-    refs, palette: palette.slice(0, 6),
+    refs, palette: pal,
+    scales: typeof styleScales === 'function' ? styleScales(refs) : [],
+    roles: typeof paletteRoles === 'function' ? paletteRoles(pal) : null,
     keep: [...new Set([...style.keep, ...keepAuto.filter(k => !(style.unkeep || []).includes(k))])].filter(k => !style.avoid.includes(k)),
     avoid: [...new Set([...style.avoid, ...avoidAuto.filter(k => !(style.unavoid || []).includes(k))])],
     notes
   };
 }
 
-function styleMarkdown(style) {
+/** The first version of the file: palette, keep and avoid lists. Kept for comparison. */
+function styleMarkdownBasic(style) {
   const s = styleSummary(style);
   const version = style.versions?.at(-1)?.v || 'v1';
   const updated = new Date((style.versions?.at(-1)?.date || today()) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -71,6 +83,72 @@ ${list(s.notes)}
 1. Use only the palette above for colour, and the keep list for mood and composition.
 2. Never use anything on the avoid list, including the tool's default look.
 3. Credit the references when the work is shared.
+`;
+}
+
+/** The style file an agent reads. Every line is a value or a rule, so the agent has nothing to ask. */
+function styleMarkdown(style) {
+  const s = styleSummary(style);
+  const version = style.versions?.at(-1)?.v || 'v1';
+  const updated = new Date((style.versions?.at(-1)?.date || today()) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const list = items => items.length ? items.map(x => `- ${x}`).join('\n') : '- (none yet)';
+  const r = s.roles;
+  const colours = r ? [
+    `- Background: ${r.bg.c.toUpperCase()} (${r.bg.w}). Use it for the page and large surfaces.`,
+    r.text ? `- Text: ${r.text.c.toUpperCase()} (${r.text.w}). All body text and headings.` : '- Text: #1A1A1A. None of the references has a dark enough colour for text.',
+    ...r.accents.slice(0, 4).map((p, i) => `- Accent ${i + 1}: ${p.c.toUpperCase()} (${p.w}, from ${p.from}).${i === 0 ? ' The main accent: buttons, links, one large block per screen.' : ' Secondary: small areas only.'}`),
+    ...r.neutrals.slice(0, 2).map(p => `- Neutral: ${p.c.toUpperCase()} (${p.w}). Borders, captions and secondary text.`),
+    '- No other colours. Tints of these at 10–20% are allowed for hover and dividers.'
+  ].join('\n') : '- (none yet)';
+  const measured = s.scales.filter(x => x.v != null);
+  const scaleLines = measured.map(x => {
+    const [a, b] = pairWords(x.pair);
+    const agree = x.spread > 2 ? ` The references disagree here (spread ${x.spread}); follow the reference nearest the element you are making.` : '';
+    return `| ${a} ↔ ${b} | ${x.v} | ${kanseiRule(x.pair.id, x.v)}${agree} |`;
+  }).join('\n');
+  const avoidDefaults = vendorDefaults.filter(d => !d.clash || !d.clash(r)).map(d => d.rule);
+  return `---
+name: ${slugify(style.name)}
+description: The "${style.name}" style from OuterMind. Read it before designing or illustrating anything for this project. Every rule is specific; apply them as written.
+---
+
+# ${style.name}
+Style · ${version} · ${s.refs.length} ${s.refs.length === 1 ? 'reference' : 'references'} · updated ${updated}
+
+## Colour
+${colours}
+
+## How it reads
+Each scale runs 1 to 5 between two words. The number is measured from the reference images and corrected by the designer.
+
+| Scale | Value | Rule |
+| --- | --- | --- |
+${scaleLines || '| (no images measured yet) | | |'}
+
+## Type
+Not set by the references. Pick one family that is not Inter, Roboto, Arial or a system font. Use at most two weights. Headings at least 2.5× body size.
+
+## Keep
+${list(s.keep)}
+
+## Avoid
+${list(s.avoid)}
+
+## Tool defaults to avoid
+These come from the AI tools, not from this style. Do not use them unless a rule above asks for one.
+${list(avoidDefaults)}
+
+## References
+${s.refs.map((ref, i) => `${i + 1}. ${ref.title}${ref.source && ref.source !== 'OuterMind starter' ? ' · ' + ref.source : ''}${ref.sourceUrl ? ' · ' + ref.sourceUrl : ''}`).join('\n') || '(none yet)'}
+
+## Notes
+${list(s.notes)}
+
+## Check before you finish
+1. Count the colours on screen. Anything not listed under Colour is a mistake.
+2. Go through the How it reads table row by row and check the rule holds.
+3. Remove anything on either avoid list.
+4. Credit the references when the work is shared.
 `;
 }
 
@@ -121,6 +199,7 @@ function styleDetail(style) {
       <div>
         <dl class="detail-facts">
           <div><dt>Palette</dt><dd>${s.palette.length ? swatchRow(s.palette, true) + `<p class="muted">${s.palette.map(p => `${escape(p.w)} ${escape(p.c.toUpperCase())}`).join(' · ')}</p>` : '<span class="muted">Comes from the colours in its references.</span>'}</dd></div>
+          ${s.scales.some(x => x.v != null) ? `<div><dt>Reads as</dt><dd class="k-rows style-scales">${s.scales.filter(x => x.v != null).map(x => { const [a, b] = pairWords(x.pair); const left = ((x.v - 1) / 4) * 100; return `<div class="k-row" title="${escape(kanseiRule(x.pair.id, x.v))}"><span class="k-word">${escape(a)}</span><span class="k-track"><i style="left:${left}%"></i>${x.spread > 2 ? `<b style="left:${Math.max(0, left - x.spread * 12.5)}%;width:${x.spread * 25}%"></b>` : ''}</span><span class="k-word right">${escape(b)}</span><span class="k-num">${x.v}</span></div>`; }).join('')}<p class="muted">Measured from the images. Hover a row to see the rule it writes into the file.</p></dd></div>` : ''}
           <div><dt>Keep</dt><dd><textarea class="detail-note" data-style-list="keep" data-value="${escape(style.id)}" rows="3" aria-label="Keep, one per line">${escape(s.keep.join('\n'))}</textarea></dd></div>
           <div><dt>Avoid</dt><dd><textarea class="detail-note" data-style-list="avoid" data-value="${escape(style.id)}" rows="3" aria-label="Avoid, one per line" placeholder="Crossed-out traits land here">${escape(s.avoid.join('\n'))}</textarea></dd></div>
           <div><dt>Versions</dt><dd>${(style.versions || []).slice().reverse().map(v => `<p class="style-version"><span class="v">${escape(v.v)}</span>${escape(v.change)} <span class="muted">· ${escape(fmtDate(v.date))}</span></p>`).join('')}</dd></div>
