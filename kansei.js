@@ -1,9 +1,10 @@
 'use strict';
 // Kansei scales: how a reference reads, as positions between two opposite
 // words (Kansei engineering, Nagamachi). Each scale is measured from the
-// image's pixels, so every suggestion can say why. The designer can move a
-// scale, rename its words in any language, or cross out a suggested word;
+// image's pixels, so every suggestion can say why. The designer can rename
+// a scale's words in any language, or cross out a suggested word;
 // those changes shift their own scales for every later reference.
+// Designers correct a scale by crossing out or restoring a suggested tag.
 // Loads after details.js (uses its colour helpers) and before styles.js.
 
 const kanseiPairs = [
@@ -112,9 +113,8 @@ function noteBias(id, shift) {
   const b = p.bias[id] || { sum: 0, n: 0 };
   b.sum += shift; b.n += 1; p.bias[id] = b;
 }
-/** The measured value, moved by the designer's past corrections, unless they set this one by hand. */
+/** The measured value, moved by the designer's past corrections (crossed-out or restored suggestions). */
 function kanseiValue(ref, id) {
-  if (ref.kanseiSet?.[id] != null) return ref.kanseiSet[id];
   const m = ref.kansei?.[id];
   return m ? kRound(kClamp(m.v + kanseiBias(id), 1, 5)) : null;
 }
@@ -152,38 +152,13 @@ ensureTraits = function (ref) {
   return traits;
 };
 
-// ---------- details page: the "Reads as" scales ----------
-
-function kanseiBlock(ref) {
-  if (!ref.photo || ref.kind === 'Writing') return '';
-  if (!ref.kansei) return `<section class="kansei-block"><h2 class="detail-group">Reads as</h2><p class="muted">Measuring the image…</p></section>`;
-  const rows = kanseiPairs.map(pair => {
-    const [a, b] = pairWords(pair);
-    const measured = Math.round(ref.kansei[pair.id].v), mine = Math.round(kanseiValue(ref, pair.id));
-    const dots = [1, 2, 3, 4, 5].map(n => `<button type="button" class="k-dot ${n === mine ? 'is-mine' : ''} ${n === measured ? 'is-measured' : ''}" data-kansei="set" data-ref="${escape(ref.id)}" data-pair="${pair.id}" data-value="${n}" aria-label="${escape(a)} to ${escape(b)}: ${n} of 5" aria-pressed="${n === mine}"></button>`).join('');
-    return `<div class="k-row" title="Measured: ${escape(ref.kansei[pair.id].why)}"><span class="k-word">${escape(a)}</span><span class="k-dots">${dots}</span><span class="k-word right">${escape(b)}</span></div>`;
-  }).join('');
-  return `<section class="kansei-block"><header class="k-head"><h2 class="detail-group">Reads as</h2><button type="button" class="text-link muted" data-kansei="words">Your words</button></header>
-    <div class="k-rows">${rows}</div><p class="k-key muted"><i class="k-dot is-measured"></i>measured <i class="k-dot is-mine"></i>yours. Hover a row to see why.</p></section>`;
-}
-
-const baseTraitsBlock = traitsBlock;
-traitsBlock = function (ref) { return kanseiBlock(ref) + baseTraitsBlock(ref); };
+// The scales stay out of the details page: there they only show up as suggested
+// tags (dotted, with the reason on hover). The style page shows them, because
+// that is where they turn into the rules an agent reads.
 
 document.addEventListener('click', event => {
   const el = event.target.closest('[data-kansei]');
   if (!el) return;
-  if (el.dataset.kansei === 'set') {
-    const ref = db.refs.find(r => r.id === el.dataset.ref);
-    const id = el.dataset.pair, n = Number(el.dataset.value);
-    if (!ref?.kansei) return;
-    const before = kanseiValue(ref, id);
-    ref.kanseiSet = { ...(ref.kanseiSet || {}), [id]: n };
-    noteBias(id, n - ref.kansei[id].v);
-    const pair = kanseiPairs.find(p => p.id === id);
-    noteLook(ref, { note: `${pairWords(pair).join(' ↔ ')}: ${Math.round(before)} → ${n}` });
-    kanseiSuggestWords(ref); save(); render();
-  }
   if (el.dataset.kansei === 'words') {
     dialog(`<div class="stack"><h2>Your words</h2><p class="muted">Rename either end of a scale in any language. Suggestions use your words from now on.</p>
       ${kanseiPairs.map(pair => { const [a, b] = pairWords(pair); return `<div class="k-word-edit"><input name="${pair.id}-0" value="${escape(a)}" maxlength="24" aria-label="First word"><span>↔</span><input name="${pair.id}-1" value="${escape(b)}" maxlength="24" aria-label="Second word"></div>`; }).join('')}
