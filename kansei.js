@@ -176,10 +176,10 @@ document.addEventListener('click', event => {
 
 // ---------- styles: scales across a style's references, and the rules they become ----------
 
-/** Average and spread of each scale across the references that have been measured. */
-function styleScales(refs) {
+/** Average and spread of each scale across the measured references that count for it. */
+function styleScales(refs, counts = () => true) {
   return kanseiPairs.map(pair => {
-    const vals = refs.map(r => kanseiValue(r, pair.id)).filter(v => v != null);
+    const vals = refs.filter(r => counts(r, pair)).map(r => kanseiValue(r, pair.id)).filter(v => v != null);
     if (!vals.length) return { pair, v: null };
     const v = vals.reduce((s, x) => s + x, 0) / vals.length;
     const spread = Math.max(...vals) - Math.min(...vals);

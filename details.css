@@ -420,3 +420,4 @@ body.standalone #om-workspace .cvs[data-tool=pen] .cvs-stage, body.standalone #o
 .trait.is-suggested { border-style: dotted; }
 .k-word-edit { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
 body.standalone #om-workspace .k-words-link { height: auto; padding: 0; margin-top: 6px; font-size: 12px; text-transform: none; letter-spacing: 0; font-family: var(--om-font); }
+.style-taken { display: block; margin: 4px 0 2px; font-size: 12.5px; line-height: 1.35; color: var(--ed-muted); }

@@ -24,25 +24,45 @@ function bumpStyle(style, change) {
   save();
 }
 
+// What a style takes from each reference. A style saved from a board keeps the
+// board's picks: tap only a colour on a card and the style takes only that colour.
+// No picks for a reference means the whole image.
+const styleTakes = (style, ref) => style.picks?.[ref.id] || [];
+const takesTrait = (style, ref, row, w) => { const p = styleTakes(style, ref); return !p.length || p.includes(`${row}:${w}`) || p.includes(`Sample:${row}|${w}`); };
+const takesRow = (style, ref, row) => { const p = styleTakes(style, ref); return !p.length || p.some(k => k.startsWith(row + ':') || k.startsWith(`Sample:${row}|`)); };
+// Which trait rows feed each scale.
+const scaleRows = { warmth: ['Colour', 'Mood'], vivid: ['Colour', 'Mood'], weight: ['Light'], edge: ['Texture'], busy: ['Composition', 'Mood'], space: ['Composition'], order: ['Composition'], surface: ['Texture'] };
+function takenLabel(style, ref) {
+  const p = styleTakes(style, ref);
+  if (!p.length) return 'Whole image';
+  const by = {};
+  for (const k of p) {
+    let [row, ...rest] = k.split(':'); let w = rest.join(':');
+    if (row === 'Sample') [row, w] = w.split('|');
+    (by[row === 'Composition' ? 'layout' : row.toLowerCase()] ||= []).push(w);
+  }
+  return Object.entries(by).map(([row, ws]) => `${row}: ${ws.join(', ')}`).join(' · ');
+}
+
 /** Palette, keep and avoid, worked out from the references' traits plus anything typed by hand. */
 function styleSummary(style) {
   const refs = styleRefs(style);
   refs.forEach(ensureTraits);
   const palette = [];
-  for (const ref of refs) for (const t of liveTraits(ref, 'Colour')) {
+  for (const ref of refs) for (const t of liveTraits(ref, 'Colour').filter(t => takesTrait(style, ref, 'Colour', t.w))) {
     if (t.c && !palette.some(p => deltaE(p.c, t.c) < 12)) palette.push({ ...t, from: ref.title });
   }
   const counts = new Map();
-  for (const ref of refs) for (const row of ['Mood', 'Composition', 'Light', 'Texture']) for (const t of liveTraits(ref, row).filter(t => !t.k)) {
+  for (const ref of refs) for (const row of ['Mood', 'Composition', 'Light', 'Texture']) for (const t of liveTraits(ref, row).filter(t => !t.k && takesTrait(style, ref, row, t.w))) {
     const key = `${row}:${t.w}`; counts.set(key, (counts.get(key) || 0) + 1);
   }
   const keepAuto = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([key]) => key.split(':')[1]);
-  const avoidAuto = [...new Set(refs.flatMap(ref => (ref.crossed || []).filter(k => !k.startsWith('Subject:') && !k.startsWith('Colour:')).map(k => k.split(':')[1])))];
+  const avoidAuto = [...new Set(refs.flatMap(ref => (ref.crossed || []).filter(k => !k.startsWith('Subject:') && !k.startsWith('Colour:') && takesRow(style, ref, k.split(':')[0])).map(k => k.split(':')[1])))];
   const notes = refs.flatMap(ref => [ref.reason ? `“${ref.reason}” (${ref.title})` : '', ...(ref.voice || []).filter(v => v.text).map(v => `“${v.text}” (voice, ${ref.title})`)]).filter(Boolean);
   const pal = palette.slice(0, 6);
   return {
     refs, palette: pal,
-    scales: typeof styleScales === 'function' ? styleScales(refs) : [],
+    scales: typeof styleScales === 'function' ? styleScales(refs, (ref, pair) => (scaleRows[pair.id] || [pair.row]).some(row => takesRow(style, ref, row))) : [],
     roles: typeof paletteRoles === 'function' ? paletteRoles(pal) : null,
     keep: [...new Set([...style.keep, ...keepAuto.filter(k => !(style.unkeep || []).includes(k))])].filter(k => !style.avoid.includes(k)),
     avoid: [...new Set([...style.avoid, ...avoidAuto.filter(k => !(style.unavoid || []).includes(k))])],
@@ -113,7 +133,7 @@ description: The "${style.name}" style from OuterMind. Read it before designing 
 ---
 
 # ${style.name}
-Style · ${version} · ${s.refs.length} ${s.refs.length === 1 ? 'reference' : 'references'} · updated ${updated}
+Style · ${version} · ${s.refs.length} ${s.refs.length === 1 ? 'reference' : 'references'} · updated ${updated}${style.boardTitle ? `\nMade on the board “${style.boardTitle}”: each reference gives only what was taken from it (listed under References).` : ''}
 
 ## Colour
 ${colours}
@@ -123,7 +143,7 @@ Each scale runs 1 to 5 between two words. The number is measured from the refere
 
 | Scale | Value | Rule |
 | --- | --- | --- |
-${scaleLines || '| (no images measured yet) | | |'}
+${scaleLines || '| (no images measured yet) | | |'}${measured.length && measured.length < s.scales.length ? `\n\nNot set by this style: ${s.scales.filter(x => x.v == null).map(x => pairWords(x.pair).join(' ↔ ')).join(', ')}. Choose these to suit the brief.` : ''}
 
 ## Type
 Not set by the references. Pick one family that is not Inter, Roboto, Arial or a system font. Use at most two weights. Headings at least 2.5× body size.
@@ -139,7 +159,7 @@ These come from the AI tools, not from this style. Do not use them unless a rule
 ${list(avoidDefaults)}
 
 ## References
-${s.refs.map((ref, i) => `${i + 1}. ${ref.title}${ref.source && ref.source !== 'OuterMind starter' ? ' · ' + ref.source : ''}${ref.sourceUrl ? ' · ' + ref.sourceUrl : ''}`).join('\n') || '(none yet)'}
+${s.refs.map((ref, i) => `${i + 1}. ${ref.title}${ref.source && ref.source !== 'OuterMind starter' ? ' · ' + ref.source : ''}${ref.sourceUrl ? ' · ' + ref.sourceUrl : ''}${style.picks?.[ref.id]?.length ? '\n   Take only: ' + takenLabel(style, ref) : ''}`).join('\n') || '(none yet)'}
 
 ## Notes
 ${list(s.notes)}
@@ -194,7 +214,7 @@ function styleDetail(style) {
   return `<div class="detail-bar"><button type="button" class="back-link" data-styles="back"><svg class="back-arrow" width="11" height="8" viewBox="0 0 11 8" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H1.5M4.2 1.3 1.5 4l2.7 2.7"/></svg><span>Styles</span></button>
       <span class="row"><button type="button" data-styles="copy" data-value="${escape(style.id)}">Copy</button><button type="button" class="primary" data-styles="download" data-value="${escape(style.id)}">Download .md</button></span></div>
     <div class="style-head"><label class="visually-hidden" for="style-name">Style name</label><input id="style-name" class="style-title" data-style-name="${escape(style.id)}" value="${escape(style.name)}">
-      <p class="detail-cite">Style · ${escape(style.versions?.at(-1)?.v || 'v1')} · ${s.refs.length} ${s.refs.length === 1 ? 'reference' : 'references'}</p></div>
+      <p class="detail-cite">Style · ${escape(style.versions?.at(-1)?.v || 'v1')} · ${s.refs.length} ${s.refs.length === 1 ? 'reference' : 'references'}${style.boardTitle ? ` · from the board “${escape(style.boardTitle)}”` : ''}</p></div>
     <div class="detail-grid style-detail-grid">
       <div>
         <dl class="detail-facts">
@@ -206,6 +226,7 @@ function styleDetail(style) {
         </dl>
         <section class="detail-section"><h2>References</h2>
           <div class="organize-grid style-refs">${s.refs.map(ref => `<div class="style-ref"><button type="button" class="organize-card" data-organize="open" data-value="${escape(ref.id)}">${organizeArt(ref)}<strong>${escape(ref.title)}</strong></button>
+            ${style.picks ? `<small class="style-taken">${escape(takenLabel(style, ref))}</small>` : ''}
             <button type="button" class="text-link muted" data-styles="remove-ref" data-value="${escape(style.id)}" data-ref="${escape(ref.id)}">Remove</button></div>`).join('') || '<p class="muted">Open a reference and choose “Add to a style”.</p>'}</div></section>
       </div>
       <div class="style-md"><div class="style-md-head"><span>${escape(slugify(style.name))}.md</span></div><pre>${escape(styleMarkdown(style))}</pre></div>
@@ -250,3 +271,30 @@ document.addEventListener('change', event => {
     render();
   }
 });
+
+/** Board → style: each card gives what was tapped on it (or the whole image if nothing was). */
+function cvsSaveStyle() {
+  if (!cvs?.board) return;
+  const nodes = cvs.board.nodes.filter(n => n.refId && (!cvs.sel.size || cvs.sel.has(n.id)) && db.refs.some(r => r.id === n.refId));
+  if (!nodes.length) return show('Add references to the board first.');
+  const refs = [], picks = {}, whole = new Set();
+  for (const n of nodes) {
+    if (!refs.includes(n.refId)) refs.push(n.refId);
+    const keys = n.sample ? [`${n.sample.row}:${n.sample.w}`] : (n.picked || []);
+    if (!keys.length) whole.add(n.refId);
+    else picks[n.refId] = [...new Set([...(picks[n.refId] || []), ...keys])];
+  }
+  whole.forEach(id => delete picks[id]);
+  const boardTitle = cvsBoardTitle(cvs.key, cvs.board);
+  dialog(`<div class="stack"><h2>Save as style</h2><label>Name<input name="name" required maxlength="60" value="${escape(boardTitle)}"></label>
+    <p class="muted">${refs.length} ${refs.length === 1 ? 'reference' : 'references'}. Each gives only what you took from it on the board.</p>${dialogButtons('Save style')}</div>`, data => {
+    const name = String(data.get('name') || '').trim();
+    if (!name) return false;
+    const style = { id: uid(), name, refs, picks, keep: [], avoid: [], boardKey: cvs.key, boardTitle, created: today(), versions: [{ v: 'v1', date: today(), change: `Made on the board “${boardTitle}”` }] };
+    db.styles.push(style);
+    save();
+    styleOpenId = style.id;
+    go('Styles');
+    return true;
+  });
+}

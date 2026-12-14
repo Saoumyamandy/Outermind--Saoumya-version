@@ -265,6 +265,7 @@ function cvsBoard() {
       <button type="button" class="cvs-add" id="board-add" data-cvs="library" aria-expanded="false" aria-controls="board-library" title="Add references (R)">${cvsIcon('<path d="M8 3.5v9M3.5 8h9"/>')}<span>References</span></button>
       <i class="cvs-divider" aria-hidden="true"></i>
       <button type="button" data-cvs="tidy" title="Arrange in a grid (selected items, or everything)">${cvsIcon('<rect x="2.5" y="2.5" width="4.5" height="4.5" rx=".8"/><rect x="9" y="2.5" width="4.5" height="4.5" rx=".8"/><rect x="2.5" y="9" width="4.5" height="4.5" rx=".8"/><rect x="9" y="9" width="4.5" height="4.5" rx=".8"/>')}<span>Tidy up</span></button>
+      <button type="button" data-cvs="style" title="Save what you took from each card (or the selection) as a style">${cvsIcon('<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="2.25"/><path d="M2.5 13.5h11M2.5 10.5h7"/>')}<span>Save as style</span></button>
       <button type="button" data-cvs="agent" title="Send the selection (or the whole board) to a coding agent">${cvsIcon('<path d="M3 8h8M8 4.5 11.5 8 8 11.5"/><path d="M13.5 3.5v9"/>')}<span>Send to agent</span></button>
       <button type="button" data-cvs="undo" id="cvs-undo" aria-label="Undo (⌘Z)" title="Undo (⌘Z)">${cvsIcon('<path d="M5.5 3.5 2.5 6.5l3 3M2.8 6.5H10a3.2 3.2 0 0 1 0 6.4H7"/>')}</button>
     </div>
@@ -918,6 +919,7 @@ function cvsBind() {
       else { addReferencesToCanvas([id]); cvsRenderPanel(); }
     }
     else if (action === 'agent') cvsSendToAgent();
+    else if (action === 'style' && typeof cvsSaveStyle === 'function') cvsSaveStyle();
     else if (action === 'tidy') cvsTidy();
     else if (action === 'undo') cvsUndo();
     else if (action === 'zoom-in') { const r = stage.getBoundingClientRect(); cvsZoomAt(1.25, {x:r.width / 2, y:r.height / 2}); }
