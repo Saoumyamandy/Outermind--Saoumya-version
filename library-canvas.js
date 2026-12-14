@@ -79,7 +79,7 @@ function cvsEstimateHeight(node) {
 function cvsFreeSpot(board, near, w = CVS_CARD_W, h = 230) {
   const taken = visibleCanvasNodes(board).map(node => {
     const el = cvs?.nodeEls?.get(node.id);
-    const box = {x:node.x, y:node.y, w:el?.offsetWidth || node.w || CVS_CARD_W, h:el?.offsetHeight || (node.refId ? cvsEstimateHeight(node) : 40)};
+    const box = {x:node.x, y:node.y, w:el?.offsetWidth || node.w || CVS_CARD_W, h:el?.offsetHeight || (node.refId ? cvsEstimateHeight(node) : typeof cvsGuessHeight === 'function' && (node.media || node.ink) ? (node.ink ? node.ink.h : cvsGuessHeight(node)) : 40)};
     // A card showing its traits takes up room on both sides and above.
     const pad = typeof cvsTraitPad === 'function' ? cvsTraitPad(node) : {side:0, top:0, bottom:0};
     return {x:box.x - pad.side, y:box.y - pad.top, w:box.w + 2 * pad.side, h:box.h + pad.top + pad.bottom};
@@ -241,7 +241,7 @@ function cvsBoard() {
         <svg class="cvs-edges" id="cvs-edges" aria-hidden="true"><defs>
           <marker id="cvs-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M1.5 1.5 8.5 5l-7 3.5" fill="none" stroke="#7a7a82" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
           <marker id="cvs-arrow-on" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M1.5 1.5 8.5 5l-7 3.5" fill="none" stroke="#24222b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
-        </defs><g id="cvs-paths"></g><path id="cvs-temp" class="cvs-temp" hidden/></svg>
+        </defs><g id="cvs-paths"></g><path id="cvs-temp" class="cvs-temp" hidden/><path id="cvs-ink-temp" class="cvs-ink-temp" hidden/></svg>
         <div id="cvs-labels"></div><div id="cvs-nodes"></div>
       </div>
       <div class="cvs-marquee" id="cvs-marquee" hidden></div>
@@ -260,6 +260,7 @@ function cvsBoard() {
       ${tool('hand','Pan','H','<path d="M5.5 8V3.8a1 1 0 0 1 2 0V7m0-3.2a1 1 0 0 1 2 0V7m0-2.2a1 1 0 0 1 2 0V9.5c0 2.2-1.3 3.5-3.3 3.5-1.6 0-2.5-.7-3.4-2L3.4 8.8a1 1 0 0 1 1.6-1.2L5.5 8"/>')}
       ${tool('arrow','Arrow','A','<path d="M3 13 13 3M6 3h7v7"/>')}
       ${tool('text','Text','T','<path d="M3.5 4.5v-1h9v1M8 3.5v9M6.2 12.5h3.6"/>')}
+      ${tool('pen','Draw','P','<path d="M10.8 2.7a1.6 1.6 0 0 1 2.3 2.3L6 12.1l-3 .8.8-3z"/><path d="M9.6 3.9l2.3 2.3"/>')}
       <i class="cvs-divider" aria-hidden="true"></i>
       <button type="button" class="cvs-add" id="board-add" data-cvs="library" aria-expanded="false" aria-controls="board-library" title="Add references (R)">${cvsIcon('<path d="M8 3.5v9M3.5 8h9"/>')}<span>References</span></button>
       <i class="cvs-divider" aria-hidden="true"></i>
@@ -320,6 +321,11 @@ function cvsNodeEl(node) {
     el.className = 'cvs-node cvs-ref' + (typeof cvsTraitsOpen === 'function' && cvsTraitsOpen(node) ? ' has-traits' : '');
     el.style.width = (node.w || CVS_CARD_W) + 'px';
     el.innerHTML = (typeof roleTag === 'function' ? roleTag('whole') : '') + `<div class="cvs-art">${organizeArt(ref)}</div><div class="cvs-caption"><strong>${escape(ref.title)}</strong>${credit ? `<span>${escape(credit)}</span>` : ''}</div>${typeof cvsTraitsHtml === 'function' ? cvsTraitsHtml(node) : ''}${handles}<i class="cvs-resize" title="Drag to resize"></i>`;
+  } else if (typeof cvsMediaKinds === 'function' && cvsMediaKinds(node)) {
+    const media = cvsMediaEl(node, handles);
+    el.className = media.cls;
+    el.style.width = media.width + 'px';
+    el.innerHTML = media.html;
   } else {
     el.className = 'cvs-node cvs-text';
     el.innerHTML = `<div class="cvs-text-body">${escape(node.note || '')}</div>${handles}`;
@@ -401,6 +407,7 @@ function cvsUpdateEdgesFor(ids) {
 function cvsPaintSelection() {
   if (!cvs) return;
   for (const [id, el] of cvs.nodeEls) el.classList.toggle('is-selected', cvs.sel.has(id));
+  cvs.root.classList.toggle('is-multi', cvs.sel.size > 1);
   cvs.pathsEl.querySelectorAll('.cvs-edge').forEach(g => g.classList.toggle('is-selected', g.dataset.edge === cvs.selEdge));
   cvs.labelsEl.querySelectorAll('.cvs-edge-label').forEach(l => l.classList.toggle('is-selected', l.dataset.edge === cvs.selEdge));
   cvsPlaceContext();
@@ -522,7 +529,7 @@ function cvsPlaceContext() {
 function cvsHandoff(ids) {
   const board = cvs.board, nodes = visibleCanvasNodes(board).filter(node => !ids || ids.has(node.id));
   const keep = new Set(nodes.map(node => node.id));
-  const name = node => { const ref = node.refId && db.refs.find(item => item.id === node.refId); return node.sample ? `${node.sample.w} (${ref?.title || 'sample'})` : ref ? ref.title : (node.note || 'Note').split('\n')[0].slice(0, 60); };
+  const name = node => { const ref = node.refId && db.refs.find(item => item.id === node.refId); return node.sample ? `${node.sample.w} (${ref?.title || 'sample'})` : ref ? ref.title : (typeof cvsMediaKinds === 'function' && cvsMediaKinds(node)) ? cvsMediaName(node) : (node.note || 'Note').split('\n')[0].slice(0, 60); };
   const lines = [`# ${cvsBoardTitle(canvasBoardKey, board)}`, '', 'Design references laid out in OuterMind. Use them as context for the work below: study each one, and follow the connections between them.', ''];
   if (typeof roleSummaryLine === 'function') { const line = roleSummaryLine(nodes); if (line) lines.push('## What to take from where', '', line, ''); }
   lines.push('## References', '');
@@ -533,11 +540,13 @@ function cvsHandoff(ids) {
     if (ref.kind) lines.push(`Kind: ${ref.kind}`);
     if (ref.url) lines.push(`Link: ${ref.url}`);
     if (typeof roleTakeLine === 'function') { const take = roleTakeLine(node); if (take) lines.push(take); }
+    if (typeof cvsPickedLine === 'function') { const only = cvsPickedLine(node); if (only) lines.push(only); }
     const why = ref.note || ref.reason; if (why) lines.push('', why);
     lines.push('');
   }
   const samples = nodes.filter(item => item.sample);
   if (samples.length && typeof sampleHandoffLines === 'function') lines.push(...sampleHandoffLines(samples));
+  if (typeof cvsMediaHandoffLines === 'function') lines.push(...cvsMediaHandoffLines(nodes));
   const notes = nodes.filter(item => item.plain && item.note);
   if (notes.length) lines.push('## Notes', '', ...notes.map(item => `- ${item.note.replace(/\n+/g, ' ')}`), '');
   const links = board.links.filter(link => keep.has(link.from) && keep.has(link.to));
@@ -748,7 +757,7 @@ function cvsBind() {
   }, {passive:false});
 
   root.addEventListener('pointerdown', event => {
-    if (event.button > 1 || event.target.closest('.cvs-toolbar, .cvs-zoom, .cvs-panel, .cvs-context, .cvs-empty button, .cvs-label-input, .cvs-traits-toggle')) return;
+    if (event.button > 1 || event.target.closest('.cvs-toolbar, .cvs-zoom, .cvs-panel, .cvs-context, .cvs-empty button, .cvs-label-input, .cvs-traits button, .cvs-media-open')) return;
     if (cvs.editing && !event.target.closest('.is-editing')) document.activeElement?.blur?.();
     root.focus({preventScroll:true});
     const point = cvsWorldPoint(event);
@@ -762,6 +771,9 @@ function cvsBind() {
     if (panning) {
       cvs.drag = {...base, type:'pan', view:{...cvs.view}};
       root.classList.add('is-panning');
+    } else if (cvs.tool === 'pen' && typeof cvsInkEnd === 'function') {
+      cvs.drag = {...base, type:'ink', pts:[point]};
+      event.preventDefault();
     } else if (handle || (cvs.tool === 'arrow' && nodeEl)) {
       const id = (handle || nodeEl).closest('.cvs-node').dataset.id;
       cvs.drag = {...base, type:'link', from:id};
@@ -807,6 +819,8 @@ function cvsBind() {
           moved.add(id);
         }
         cvsUpdateEdgesFor(moved);
+      } else if (drag.type === 'ink') {
+        cvsInkMove(drag, cvsWorldPoint(event));
       } else if (drag.type === 'resize') {
         const w = Math.min(560, Math.max(120, Math.round(drag.w + dx / cvs.view.z)));
         cvs.nodeEls.get(drag.id).style.width = w + 'px';
@@ -860,6 +874,8 @@ function cvsBind() {
     } else if (drag.type === 'resize' && drag.next) {
       cvsPersist({...cvs.board, nodes:cvs.board.nodes.map(node => node.id === drag.id ? {...node, w:drag.next} : node)});
       cvsRenderEdges();
+    } else if (drag.type === 'ink') {
+      cvsInkEnd(drag);
     } else if (drag.type === 'link' && drag.moved) {
       const over = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('.cvs-node');
       if (over && over.dataset.id !== drag.from) cvsLink(drag.from, over.dataset.id);
@@ -876,7 +892,7 @@ function cvsBind() {
     const edgeEl = event.target.closest('.cvs-edge, .cvs-edge-label');
     if (nodeEl) {
       const node = cvsNode(nodeEl.dataset.id);
-      if (node?.refId) openOrganizeReference(node.refId); else cvsEditText(node.id);
+      if (node?.refId) openOrganizeReference(node.refId); else if (node?.media) cvsOpenMedia(node.id); else if (!node?.ink) cvsEditText(node.id);
     } else if (edgeEl) cvsEditLabel(edgeEl.dataset.edge || edgeEl.closest('.cvs-edge').dataset.edge);
     else { const p = cvsWorldPoint(event); cvsAddText({x:p.x - 4, y:p.y - 12}); }
   });
@@ -890,7 +906,9 @@ function cvsBind() {
     else if (action === 'library') { cvs.panelOpen = !cvs.panelOpen; cvsSyncChrome(); if (cvs.panelOpen) { cvsRenderPanel(); if (typeof onOrganizeCanvasAction === 'function') onOrganizeCanvasAction('shelf'); } }
     else if (action.startsWith('role:')) { setNodeRole([...cvs.sel][0], action.slice(5)); }
     else if (action === 'take-another') { takeAnother([...cvs.sel][0]); }
-    else if (action === 'traits') { cvsToggleTraits(control.dataset.node); }
+    else if (action === 'pick') { cvsTogglePick(control.dataset.node, control.dataset.key); }
+    else if (action === 'pick-clear') { cvsClearPicks(control.dataset.node); }
+    else if (action === 'open-media') { cvsOpenMedia(control.dataset.node); }
     else if (action === 'place-part') { addPartToCanvas(control.dataset.part); cvsRenderPanel(); }
     else if (action === 'panel-tab') { cvs.panelTab = control.dataset.tab; cvsRenderPanel(); }
     else if (action === 'place-sample') { if (typeof addSampleToCanvas === 'function') addSampleToCanvas(control.dataset.sampleKey); cvsRenderPanel(); }
@@ -925,7 +943,11 @@ function cvsBind() {
     event.dataTransfer.effectAllowed = 'copy';
     if (item.dataset.sampleKey) cvs.draggingSample = item.dataset.sampleKey; else cvs.draggingRef = item.dataset.refId;
   });
-  stage.addEventListener('dragover', event => { if (cvs.draggingRef || cvs.draggingSample || cvs.draggingPart) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } });
+  const fromOutside = event => !cvs.draggingRef && !cvs.draggingSample && !cvs.draggingPart && [...(event.dataTransfer?.types || [])].some(t => t === 'Files' || t === 'text/uri-list' || t === 'text/plain');
+  stage.addEventListener('dragover', event => {
+    if (cvs.draggingRef || cvs.draggingSample || cvs.draggingPart || (typeof cvsTakeTransfer === 'function' && fromOutside(event))) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; root.classList.toggle('is-dropping', fromOutside(event)); }
+  });
+  stage.addEventListener('dragleave', event => { if (!stage.contains(event.relatedTarget)) root.classList.remove('is-dropping'); });
   stage.addEventListener('drop', event => {
     if (cvs.draggingPart) {
       event.preventDefault();
@@ -941,7 +963,11 @@ function cvsBind() {
       cvsRenderPanel();
       return;
     }
-    if (!cvs.draggingRef) return;
+    root.classList.remove('is-dropping');
+    if (!cvs.draggingRef) {
+      if (typeof cvsTakeTransfer === 'function' && fromOutside(event)) { event.preventDefault(); const p = cvsWorldPoint(event); cvsTakeTransfer(event.dataTransfer, {x:p.x - 100, y:p.y - 60}); }
+      return;
+    }
     event.preventDefault();
     const point = cvsWorldPoint(event);
     const id = cvs.draggingRef; cvs.draggingRef = '';
@@ -972,7 +998,7 @@ document.addEventListener('keydown', event => {
   if (mod && event.key.toLowerCase() === 'z') { event.preventDefault(); cvsUndo(); return; }
   if (mod && event.key.toLowerCase() === 'a') { event.preventDefault(); cvs.sel = new Set(visibleCanvasNodes(cvs.board).map(n => n.id)); cvs.selEdge = ''; cvsPaintSelection(); return; }
   if (mod) return;
-  const tools = {v:'select', h:'hand', a:'arrow', t:'text'};
+  const tools = {v:'select', h:'hand', a:'arrow', t:'text', p:'pen'};
   const key = event.key.toLowerCase();
   if (tools[key]) { cvs.tool = tools[key]; cvsSyncChrome(); }
   else if (key === 'r') { cvs.panelOpen = !cvs.panelOpen; cvsSyncChrome(); if (cvs.panelOpen) cvsRenderPanel(); }
