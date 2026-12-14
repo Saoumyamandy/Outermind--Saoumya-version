@@ -1,0 +1,63 @@
+/* Real imports: Pinterest, Notion, sync. Follows DESIGN-SYSTEM.md (system sans, white surfaces, black actions). */
+
+#om-workspace .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#om-workspace a.button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; border-radius: 10px; text-decoration: none; font-weight: 650; }
+#om-workspace a.button.primary { background: var(--button); color: #fff; }
+
+.om-src-block { display: grid; gap: 12px; padding: 18px 0; border-top: 1px solid #ededed; max-width: 950px; }
+.om-src-block:first-child { border-top: 0; padding-top: 4px; }
+.om-src-block header h2 { margin: 0 0 3px; }
+.om-src-block header p { margin: 0; }
+.om-src-results-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+.om-src-form { display: flex; gap: 8px; align-items: center; max-width: 640px; }
+#om-workspace .om-src-form input { flex: 1; min-width: 0; height: 36px; padding: 0 11px; border: 1px solid #dedede; border-radius: 10px; font-size: 13px; }
+#om-workspace .om-src-form input:focus-visible { outline: 2px solid #202020; outline-offset: 1px; }
+.om-src-form button { white-space: nowrap; }
+.om-src-error { margin: 0; color: #9b2c1f; }
+
+.om-pin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.om-pin { position: relative; display: grid; gap: 6px; cursor: pointer; }
+.om-pin img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; background: #f2f2f2; outline: 2px solid transparent; outline-offset: 2px; }
+.om-pin input { position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; margin: 0; z-index: 1; }
+.om-pin input:checked ~ img { outline-color: #202020; }
+.om-pin span { font-size: 12px; color: #585858; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.om-pin.is-known { cursor: default; }
+.om-pin.is-known img { opacity: .45; }
+
+.om-board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.om-board { position: relative; display: grid; gap: 4px; cursor: pointer; }
+.om-board img, .om-board-blank { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; background: #f2f2f2; display: block; }
+.om-board input { position: absolute; top: 8px; left: 8px; z-index: 1; }
+.om-board small { color: #585858; }
+
+.om-src-foot { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; background: linear-gradient(transparent, #fff 30%); }
+.om-src-foot .check { display: flex; gap: 8px; align-items: center; }
+
+.om-page-list { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid #ececec; border-radius: 10px; overflow: hidden; }
+.om-page-list li + li { border-top: 1px solid #ececec; }
+.om-page-list label { display: grid; grid-template-columns: 16px 24px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 12px; cursor: pointer; }
+.om-page-list label:hover { background: #f7f7f7; }
+.om-page-list label.is-known { opacity: .55; cursor: default; }
+.om-page-list strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.om-page-list small { color: #585858; }
+.om-page-icon { font-size: 16px; text-align: center; }
+
+.om-synced { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.om-synced li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid #e8e8e8; border-radius: 10px; }
+.om-synced img { width: 18px; height: 18px; }
+.om-synced small { display: block; color: #585858; }
+
+.om-onramp { display: grid; gap: 12px; margin: 4px 0 26px; padding: 22px; border-radius: 12px; background: #f6f6f6; max-width: 950px; }
+.om-onramp h2 { margin: 0; }
+.om-onramp p { margin: 0; max-width: 62ch; }
+.om-onramp .om-src-form { max-width: none; background: #fff; border: 1px solid #dedede; border-radius: 12px; padding: 6px 6px 6px 12px; }
+#om-workspace .om-onramp .om-src-form input { border: 0; padding: 0 4px; }
+.om-onramp-mark { width: 20px; height: 20px; }
+.om-onramp .source-import-row { background: #fff; }
+
+@media (max-width: 640px) {
+  .om-src-form { flex-wrap: wrap; }
+  .om-src-form button { flex: 1; }
+  .om-pin-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+}
