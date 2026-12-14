@@ -89,3 +89,30 @@
 .om-crop-actions { display: flex; gap: 6px; }
 .organize-card .om-crop-art { height: 80px; width: 100%; border-radius: 5px; }
 .module-shelf .organize-card .om-crop-art { aspect-ratio: 1.7; height: auto; }
+
+/* ---------- Style files ---------- */
+.om-style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+#om-workspace .om-style-card { display: grid; gap: 8px; padding: 10px; text-align: left; border: 1px solid #e3e3e3; border-radius: 12px; background: #fff; }
+#om-workspace .om-style-card:hover { border-color: #c6c6c6; }
+.om-style-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.om-style-thumbs .om-crop-art { aspect-ratio: 1; border-radius: 6px; }
+.om-style-card small { color: #585858; }
+#om-workspace .om-title-input { font-size: clamp(22px, 3vw, 30px); font-weight: 700; letter-spacing: -.03em; border: 0; padding: 0; height: auto; background: transparent; width: min(100%, 640px); }
+#om-workspace .om-title-input:focus-visible { outline: 2px solid #202020; outline-offset: 4px; border-radius: 4px; }
+.om-style-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 32px; align-items: start; }
+.om-style-cols textarea { margin-top: 6px; }
+.om-crop-pickgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.om-crop-choice { position: relative; display: grid; gap: 5px; cursor: pointer; }
+.om-crop-choice .om-crop-art { aspect-ratio: 1; border-radius: 8px; outline: 2px solid transparent; outline-offset: 2px; }
+.om-crop-choice input { position: absolute; top: 7px; left: 7px; z-index: 1; }
+.om-crop-choice input:checked ~ .om-crop-art { outline-color: #202020; }
+.om-crop-choice span { font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.om-version { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding-top: 8px; border-top: 1px solid #efefef; }
+.om-version span { font-weight: 700; }
+.om-version p { margin: 0; }
+.om-version small { color: #585858; }
+@media (max-width: 900px) { .om-style-cols { grid-template-columns: 1fr; } }
+
+/* ---------- Workflows (canvas fills the main area) ---------- */
+#om-workspace.wf-mode main { padding: 0; max-width: none; height: calc(100dvh - 54px); overflow: hidden; }
+#om-workspace.wf-mode #om-wf { height: 100%; }

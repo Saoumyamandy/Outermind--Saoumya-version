@@ -17,6 +17,18 @@ Phone, browser extension, Figma plugin and AI chat capture are listed under "Pre
 
 The Library stores data in the browser (`localStorage`). Sign-in tokens live in HTTP-only cookies and never reach the page.
 
+## Crop, style files and workflows
+
+- **Smart crop.** Open any image in the Library. Drag over the part that matters, or press Suggest crops, and pick a role (Colour, Texture, Shape, Type, Layout, Mood). Each crop keeps the colours read from its pixels. Similar finds other saves with those colours.
+- **Style files.** Pick crops, and the file merges their colours into a locked palette, with keep and avoid lists. Copy it or download it as a SKILL.md for Claude, Codex or Cursor.
+- **Workflows.** A node canvas: References → Style file → Prompt → Renderer A and Renderer B → Consistency check → Library. Edit nodes by hand, or build by talking on the left.
+  - Renderer A is [p5.brush](https://github.com/acamposuribe/p5.brush) (MIT). It paints each save as watercolour in the locked palette and runs in the browser. Same save, settings and seed give the same picture.
+  - Renderer B is Google's Gemini image model through Vercel AI Gateway (`/api/render`). It uses the deployment's Vercel OIDC token, or `AI_GATEWAY_API_KEY` if set, and costs about $0.04 per image from Gateway credits. The app asks before each B run.
+  - Compare runs both renderers twice on three saves. Run all paints the whole input with A and flags outputs whose colours drift from the set. Snap to palette fixes one, and the style file applies that fix on every later run.
+  - Keep sends outputs to the Library, linked to the saves they came from. After a compare, the renderer you didn't keep is added to the style file's avoid list.
+
+The canvas source is in `workflow/` (React, React Flow, p5.brush, d3-contour). After changing it, run `npm install && npm run build` there. That writes `dist/workflow/`, which is committed, so Vercel needs no build step.
+
 ## Run it locally
 
 ```bash

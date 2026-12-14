@@ -127,7 +127,7 @@ function cropEditor(ref) {
     <div class="om-crop-stage" data-crop-stage="${escape(ref.id)}">
       <img src="${escape(ref.photo)}" alt="${escape(ref.title)}" draggable="false">
       ${parts.map(p => box(p.region, 'is-saved', p.kind)).join('')}
-      ${sugg.map((s, i) => box(s, 'is-suggested', s.role + ' · add', `data-crop="accept" data-value="${i}" role="button" tabindex="0" aria-label="Add suggested ${s.role} crop"`)).join('')}
+      ${sugg.map((s, i) => ({ s, i })).sort((a, b) => b.s.w * b.s.h - a.s.w * a.s.h).map(({ s, i }) => box(s, 'is-suggested', s.role + ' · add', `data-crop="accept" data-value="${i}" role="button" tabindex="0" aria-label="Add suggested ${s.role} crop"`)).join('')}
       ${draft ? box(draft, 'is-draft', 'New crop') : ''}
     </div>
     ${draft ? `<div class="om-crop-pick" role="group" aria-label="What is this crop for?"><span>This part is for</span>${cropRoles.map(role => `<button type="button" data-crop="save" data-value="${role}">${role}</button>`).join('')}<button type="button" data-crop="cancel">Cancel</button></div>`

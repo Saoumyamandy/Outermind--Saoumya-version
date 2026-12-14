@@ -308,18 +308,22 @@ function render() {
   $('nav').innerHTML = `<div class="workspace-nav-group">
     <button type="button" id="sidebar-import" data-import-shortcut="sources" ${page === 'Collect' ? 'aria-current="page"' : ''}><span aria-hidden="true">⇩</span>Import</button>
     <button data-action="nav" data-value="Modules" ${page === 'Modules' && !activeModule ? 'aria-current="page"' : ''}><span aria-hidden="true">▦</span>Library<small>${db.refs.length}</small></button>
+    <button type="button" data-action="nav" data-value="Workflows" ${page === 'Workflows' ? 'aria-current="page"' : ''}><span aria-hidden="true">⌗</span>Workflows</button>
+    <button type="button" data-action="nav" data-value="Styles" ${page === 'Styles' ? 'aria-current="page"' : ''}><span aria-hidden="true">◐</span>Style files<small>${db.styles?.length || ''}</small></button>
     <button type="button" data-create-codex><span aria-hidden="true">↗</span>Create with AI</button>
     <button type="button" data-action="nav" data-value="Maintain" ${page === 'Maintain' ? 'aria-current="page"' : ''}><span aria-hidden="true">☷</span>Maintain</button>
     <button type="button" data-community-launch aria-haspopup="dialog"><span aria-hidden="true">◎</span>Community</button>
     </div>
     <div id="workspace-modules" class="workspace-nav-group sidebar-section"><p>Modules</p>${moduleFolders ? `<div class="workspace-folder-tree">${moduleFolders}</div>` : '<p class="sidebar-empty">No modules selected</p>'}</div>
     <div class="workspace-nav-group sidebar-section"><p>Recent</p>${renderRecentReferences()}</div>`;
-  $('workspace-crumb').textContent = page === 'Modules' ? workspaceModules[activeModule]?.[0] || 'Library' : page === 'Collect' ? 'Import' : page;
+  $('workspace-crumb').textContent = page === 'Modules' ? workspaceModules[activeModule]?.[0] || 'Library' : page === 'Collect' ? 'Import' : page === 'Styles' ? 'Style files' : page;
   let content;
   const openedReference = !query && db.refs.find(ref => ref.id === organizeReferenceId);
   if (openedReference) content = organizeDetail(openedReference);
   else if (query || page==='Modules') content = library(query);
   else if (page==='Collect') content = collectView();
+  else if (page==='Styles') content = styleFilesView();
+  else if (page==='Workflows') content = workflowView();
   else if (page==='Maintain') content = maintain.view();
   else if (page==='Projects') content = projects();
   else if (page==='Recipes') content = '<div class="heading"><h1>Recipes</h1></div><div class="stack">'+(db.recipes.map((item,i)=>'<article class="panel"><h2>'+escape(item.title)+'</h2><pre>'+escape(item.text)+'</pre>'+button('Copy recipe','copyrecipe',i)+'</article>').join('')||'<p class="panel muted">Save a prompt as a recipe from Gates.</p>')+'</div>';
