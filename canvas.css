@@ -263,8 +263,12 @@ body.standalone #om-workspace .cvs-label-picker li.is-typed { color: var(--ed-mu
 /* Role cards: the image shows what the card gives */
 body.standalone #om-workspace .role-trace, body.standalone #om-workspace .role-zoom, body.standalone #om-workspace .role-mood { position: relative; overflow: hidden; aspect-ratio: 4 / 5; background: #f4f2f6; }
 .role-trace-img, .role-mood-img { position: absolute; inset: 0; background: center / cover no-repeat; }
-.role-trace-img { opacity: .22; filter: grayscale(1); }
-.role-trace-lines { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.role-trace-img { opacity: .16; filter: grayscale(1); }
+body.standalone #om-workspace .role-trace-lines { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.role-trace-lines rect { fill: rgba(255,255,255,.55); stroke: #1b1a20; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.role-trace-lines .x { stroke: #1b1a20; stroke-opacity: .18; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.role-trace-lines .g { stroke: #e0457b; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.role-trace-lines .m { stroke: #1b1a20; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 body.standalone #om-workspace .role-zoom .sample-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .role-zoom-x { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 4px; background: rgba(20, 18, 24, .72); color: #fff; font-size: 12px; font-weight: 600; }
 .role-mood-img { filter: blur(3px) brightness(.42) saturate(.8); transform: scale(1.08); }
