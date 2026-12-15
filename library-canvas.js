@@ -665,29 +665,54 @@ function cvsEditLabel(id) {
   const line = link && cvsEdgeLine(link);
   if (!line) return;
   cvs.selEdge = id; cvsPaintSelection();
-  const input = document.createElement('input');
-  input.className = 'cvs-label-input';
+  // A searchable list of useful words, like a node menu; anything typed works too.
+  const words = typeof linkWords !== 'undefined' ? linkWords : [];
+  const from = cvsNode(link.from), first = typeof roleLinkLabel === 'function' ? roleLinkLabel(from) : '';
+  const box = document.createElement('div');
+  box.className = 'cvs-label-picker';
+  box.style.left = line.mx + 'px'; box.style.top = line.my + 'px';
+  // Stay readable at any zoom, and keep the link's own menu out of the way while picking.
+  box.style.transform = `translate(-50%, -18px) scale(${1 / (cvs.view?.z || 1)})`;
+  const bar = cvs.root.querySelector('#cvs-context'); if (bar) bar.hidden = true;
+  box.innerHTML = '<input class="cvs-label-input" maxlength="100" placeholder="Search or type a label" aria-label="Connection label"><ul role="listbox" aria-label="Suggested labels"></ul>';
+  const input = box.querySelector('input'), list = box.querySelector('ul');
   input.value = link.label || '';
-  input.placeholder = 'Label';
-  input.maxLength = 100;
-  input.style.left = line.mx + 'px'; input.style.top = line.my + 'px';
-  cvs.labelsEl.append(input);
+  cvs.labelsEl.append(box);
   cvs.editing = 'label';
-  input.focus(); input.select();
-  let done = false;
-  const finish = commit => {
+  let active = 0, done = false, typed = false;
+  const options = () => {
+    const q = typed ? input.value.trim().toLowerCase() : '';
+    const ordered = [...new Set([first, ...words].filter(Boolean))];
+    if (!q) return ordered;
+    const hits = ordered.filter(w => w.includes(q));
+    return ordered.includes(q) ? hits : [...hits, input.value.trim()];
+  };
+  const paint = () => {
+    const opts = options();
+    active = Math.max(0, Math.min(active, opts.length - 1));
+    const text = typed ? input.value.trim() : '', custom = text && !words.includes(text) && text !== first, last = opts.length - 1;
+    list.innerHTML = opts.map((w, i) => `<li role="option" data-w="${escape(w)}" aria-selected="${i === active}"${custom && i === last ? ' class="is-typed"' : ''}>${custom && i === last ? `Use “${escape(w)}”` : escape(w)}</li>`).join('');
+  };
+  const finish = (commit, value = input.value.trim()) => {
     if (done) return; done = true; cvs.editing = null;
-    const value = input.value.trim();
-    input.remove();
+    box.remove();
     if (commit && value !== (link.label || '')) cvsPersist({...cvs.board, links:cvs.board.links.map(item => item.id === id ? {...item, label:value} : item)});
     cvsRenderEdges(); cvsSyncChrome();
   };
+  list.addEventListener('pointerdown', event => { const li = event.target.closest('li'); if (!li) return; event.preventDefault(); finish(true, li.dataset.w); });
+  input.addEventListener('input', () => { typed = true; active = 0; paint(); });
   input.addEventListener('blur', () => finish(true));
   input.addEventListener('keydown', event => {
     event.stopPropagation();
-    if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
-    if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+    const opts = options();
+    if (event.key === 'ArrowDown') { event.preventDefault(); active = Math.min(active + 1, opts.length - 1); paint(); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); active = Math.max(active - 1, 0); paint(); }
+    else if (event.key === 'Enter') { event.preventDefault(); finish(true, opts[active] ?? input.value.trim()); }
+    else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
   });
+  active = Math.max(0, options().indexOf(link.label || first));
+  paint();
+  input.focus(); input.select();
 }
 
 function cvsRemoveSelection() {
@@ -743,6 +768,7 @@ function cvsLink(from, to) {
   cvsRenderEdges();
   cvs.sel = new Set(); cvs.selEdge = link.id; cvsPaintSelection();
   if (typeof onOrganizeCanvasAction === 'function') onOrganizeCanvasAction('connect');
+  requestAnimationFrame(() => cvsEditLabel(link.id));
 }
 
 /* ── Pointer handling ───────────────────────────────────────────────────── */

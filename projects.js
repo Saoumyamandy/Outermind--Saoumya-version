@@ -424,12 +424,56 @@ function roleCardHtml(node) {
       <div class="cvs-caption role-caption">${ref.photo ? `<span class="role-mini" style="background-image:url('${escape(ref.photo)}')"></span>` : ''}${credit}</div>`;
   }
   if (role === 'texture') {
-    const crop = node.crop || { x: .3, y: .3, w: .4, h: .4 };
-    return `${roleTag(role)}<div class="cvs-art"><span class="sample-art is-board" style="${regionArt(ref, crop)}"></span></div>
+    // Zoom well into the marked texture area, so the surface fills the card.
+    const c = node.crop || { x: .3, y: .3, w: .4, h: .4 };
+    const zoom = { x: c.x + c.w * .3, y: c.y + c.h * .3, w: c.w * .4, h: c.h * .4 };
+    return `${roleTag(role)}<div class="cvs-art role-zoom"><span class="sample-art is-board" style="${regionArt(ref, zoom)}"></span><b class="role-zoom-x">×${Math.round(1 / zoom.w)}</b></div>
       <div class="cvs-caption"><strong>${escape(roleWords(ref, 'Texture') || 'Texture')}</strong>${credit}</div>`;
   }
-  const words = roleWords(ref, role === 'layout' ? 'Composition' : 'Mood');
-  return `${roleTag(role)}<div class="cvs-art">${organizeArt(ref)}</div><div class="cvs-caption"><strong>${escape(words || ROLES[role])}</strong>${credit}</div>`;
+  if (role === 'layout') {
+    // The image faded back with its structure traced over it.
+    const trace = roleTrace(ref);
+    return `${roleTag(role)}<div class="cvs-art role-trace">${ref.photo ? `<span class="role-trace-img" style="background-image:url('${escape(ref.photo)}')"></span>` : organizeArt(ref)}${trace ? `<img class="role-trace-lines" src="${trace}" alt="">` : ''}</div>
+      <div class="cvs-caption"><strong>${escape(roleWords(ref, 'Composition') || 'Layout')}</strong>${credit}</div>`;
+  }
+  // Mood: the words lead, over a darkened image.
+  const words = [...liveTraits(ref, 'Mood'), ...liveTraits(ref, 'Light')].map(t => t.w).slice(0, 4);
+  return `${roleTag(role)}<div class="cvs-art role-mood">${ref.photo ? `<span class="role-mood-img" style="background-image:url('${escape(ref.photo)}')"></span>` : ''}
+      <span class="role-mood-words">${words.length ? words.map(w => `<span>${escape(w)}</span>`).join('') : '<em>Add mood words on the details page</em>'}</span></div>
+    <div class="cvs-caption">${credit}</div>`;
+}
+
+// Layout traces: edge lines drawn from the image's pixels, kept in memory per reference.
+const traceCache = new Map();
+function roleTrace(ref) {
+  if (!ref?.photo) return '';
+  if (traceCache.has(ref.id)) return traceCache.get(ref.id) || '';
+  traceCache.set(ref.id, '');
+  (async () => {
+    try {
+      const img = await loadPixels(pixelSrc(ref));
+      const W = 220, H = Math.round(W * img.naturalHeight / img.naturalWidth);
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, W, H);
+      const d = ctx.getImageData(0, 0, W, H).data, L = new Float32Array(W * H);
+      for (let i = 0; i < W * H; i++) L[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+      const g = new Float32Array(W * H);
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const k = y * W + x;
+        const gx = L[k - W + 1] + 2 * L[k + 1] + L[k + W + 1] - L[k - W - 1] - 2 * L[k - 1] - L[k + W - 1];
+        const gy = L[k + W - 1] + 2 * L[k + W] + L[k + W + 1] - L[k - W - 1] - 2 * L[k - W] - L[k - W + 1];
+        g[k] = Math.hypot(gx, gy);
+      }
+      const sorted = [...g].sort((a, b) => a - b), cut = sorted[Math.floor(sorted.length * .88)] || 1;
+      const out = ctx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) if (g[i] >= cut) { out.data[i * 4] = 27; out.data[i * 4 + 1] = 26; out.data[i * 4 + 2] = 32; out.data[i * 4 + 3] = Math.min(255, 120 + g[i] / cut * 60); }
+      ctx.clearRect(0, 0, W, H); ctx.putImageData(out, 0, 0);
+      traceCache.set(ref.id, c.toDataURL('image/png'));
+      if (cvs?.root?.isConnected) cvsRenderAll();
+    } catch { /* image can't be read; the card shows the faded image alone */ }
+  })();
+  return '';
 }
 
 function roleContextHtml(node) {
@@ -497,9 +541,11 @@ async function addPartToCanvas(part, position = null) {
 
 function roleLinkLabel(node) {
   if (!node) return '';
-  const role = nodeRole(node);
-  return role === 'whole' ? '' : role;
+  return { layout: 'gives layout', colours: 'gives colour', texture: 'gives texture', mood: 'sets mood' }[nodeRole(node)] || '';
 }
+
+// Words offered when you label a connection, like a node menu: what one card does for another.
+const linkWords = ['gives layout', 'gives colour', 'gives texture', 'sets mood', 'sets light', 'pairs with', 'contrasts with', 'replaces', 'refines', 'builds on', 'leads to'];
 
 function roleSummaryLine(nodes) {
   const parts = nodes.filter(n => n.refId).map(n => {
