@@ -422,3 +422,20 @@ body.standalone #om-workspace .cvs[data-tool=pen] .cvs-stage, body.standalone #o
 body.standalone #om-workspace .k-words-link { height: auto; padding: 0; margin-top: 6px; font-size: 12px; text-transform: none; letter-spacing: 0; font-family: var(--om-font); }
 .style-taken { display: block; margin: 4px 0 2px; font-size: 12.5px; line-height: 1.35; color: var(--ed-muted); }
 .style-scales .k-track { min-width: 96px; }
+body.standalone #om-workspace .cvs-context .role-pick .role-step { min-width: 0; padding: 0 10px; font-size: 18px; line-height: 1; color: var(--ed-muted); }
+body.standalone #om-workspace .cvs-context .role-pick .role-step:hover { color: var(--ed-ink); }
+
+/* "Added to board": a small fanned stack of the board's latest items, the new one dropping in */
+.board-stack { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; display: inline-flex; align-items: center; gap: 14px; padding: 12px 22px 12px 16px; border: 1px solid #e4e1ea; border-radius: 18px; background: #fff; box-shadow: 0 10px 30px rgba(20, 16, 30, .12); color: #1b1a20; font-family: var(--om-font, inherit); font-size: 20px; height: auto; opacity: 1; cursor: pointer; animation: bs-rise .26s cubic-bezier(.2, .7, .2, 1); }
+.board-stack.is-leaving { opacity: 0; transform: translate(-50%, 8px); transition: opacity .28s, transform .28s; }
+.bs-cards { position: relative; width: 92px; height: 48px; }
+.bs-card { position: absolute; top: 4px; width: 40px; height: 40px; border-radius: 8px; background: #2a2730 center / cover no-repeat; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+.bs-card.at-2 { left: 2px; transform: rotate(-8deg); }
+.bs-card.at-1 { left: 48px; transform: rotate(7deg); }
+.bs-card.at-0 { left: 24px; top: 0; width: 44px; height: 46px; z-index: 2; animation: bs-drop .42s cubic-bezier(.25, 1.3, .4, 1) .08s both; }
+.bs-label { color: #1b1a20; font-weight: 400; letter-spacing: -.01em; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.bs-arrow { color: #1b1a20; animation: bs-nudge .5s ease-in-out .45s 2; }
+@keyframes bs-rise { from { opacity: 0; transform: translate(-50%, 14px); } }
+@keyframes bs-drop { from { opacity: 0; transform: translateY(-34px) scale(1.12) rotate(-4deg); } }
+@keyframes bs-nudge { 50% { transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .board-stack, .bs-card.at-0, .bs-arrow { color: #1b1a20; animation: none; } }

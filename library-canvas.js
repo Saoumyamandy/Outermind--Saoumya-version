@@ -906,6 +906,7 @@ function cvsBind() {
     if (action.startsWith('tool:')) { cvs.tool = action.slice(5); cvs.spaceDown = false; cvsSyncChrome(); }
     else if (action === 'library') { cvs.panelOpen = !cvs.panelOpen; cvsSyncChrome(); if (cvs.panelOpen) { cvsRenderPanel(); if (typeof onOrganizeCanvasAction === 'function') onOrganizeCanvasAction('shelf'); } }
     else if (action.startsWith('role:')) { setNodeRole([...cvs.sel][0], action.slice(5)); }
+    else if (action === 'role-step' && typeof stepNodeRole === 'function') { stepNodeRole([...cvs.sel][0], Number(control.dataset.dir) || 1); }
     else if (action === 'take-another') { takeAnother([...cvs.sel][0]); }
     else if (action === 'pick') { cvsTogglePick(control.dataset.node, control.dataset.key); }
     else if (action === 'pick-clear') { cvsClearPicks(control.dataset.node); }
@@ -1007,6 +1008,11 @@ document.addEventListener('keydown', event => {
   else if (key === '1') cvsFit();
   else if (key === '+' || key === '=') { const r = cvs.stage.getBoundingClientRect(); cvsZoomAt(1.25, {x:r.width / 2, y:r.height / 2}); }
   else if (key === '-') { const r = cvs.stage.getBoundingClientRect(); cvsZoomAt(.8, {x:r.width / 2, y:r.height / 2}); }
+  else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.altKey && cvs.sel.size === 1 && typeof stepNodeRole === 'function' && (() => { const n = cvsNode([...cvs.sel][0]); return n?.refId && !n.sample; })()) {
+    // One reference card selected: left and right switch what you take from it. Option/Alt + arrows still nudge.
+    event.preventDefault();
+    stepNodeRole([...cvs.sel][0], event.key === 'ArrowLeft' ? -1 : 1);
+  }
   else if (event.key.startsWith('Arrow') && cvs.sel.size) {
     event.preventDefault();
     const [dx, dy] = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]}[event.key];

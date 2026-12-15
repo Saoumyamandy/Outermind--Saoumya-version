@@ -276,8 +276,33 @@ function addRefToProject(ref) {
     canvasBoardKey = before;
     noteLook(ref, { note: `Added to ${p.title}` }); save();
     render();
-    show(`Added to ${p.title}.`);
+    boardStack(p, { ref });
   });
+}
+
+/** After something lands on a board: a small stack of the board's latest items, the new one
+    dropping on top, with the board's name and an arrow. Click it to open the board. */
+let boardStackTimer = 0;
+function boardStack(p, added) {
+  document.querySelector('.board-stack')?.remove();
+  clearTimeout(boardStackTimer);
+  const art = (ref, region) => region && typeof regionArt === 'function' ? regionArt(ref, region)
+    : ref?.photo ? `background-image:url('${escape(ref.photo)}')` : '';
+  const { refs } = projectContents(p);
+  const older = refs.filter(r => r.id !== added.ref?.id).slice(-2);
+  const cards = [...older.map(r => ({ style: art(r), cls: 'is-old' })), { style: art(added.ref, added.region), cls: 'is-new' }];
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'board-stack';
+  el.dataset.proj = 'open';
+  el.dataset.id = p.id;
+  el.setAttribute('aria-label', `Added to ${p.title}. Open the board.`);
+  el.innerHTML = `<span class="bs-cards" aria-hidden="true">${cards.map((c, i) => `<i class="bs-card ${c.cls} at-${cards.length - 1 - i}" style="${c.style}"></i>`).join('')}</span>
+    <span class="bs-label">${escape(p.title)}</span>
+    <svg class="bs-arrow" width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1.5v12.5M1.8 9 7 14.2 12.2 9"/></svg>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', () => el.remove());
+  boardStackTimer = setTimeout(() => { el.classList.add('is-leaving'); setTimeout(() => el.remove(), 300); }, 4200);
 }
 
 /** "Use as inspo": a sample goes on a project's canvas as a cropped card. */
@@ -288,7 +313,7 @@ function useSampleAsInspo(key) {
     addSampleToCanvas(key, null, p.boardKey);
     noteLook(s.ref, { note: `Used ${s.w} in ${p.title}` }); save();
     render();
-    show(`“${s.w}” is on the ${p.title} canvas.`);
+    boardStack(p, { ref: s.ref, region: s.t?.region || s.region });
   });
 }
 
@@ -409,7 +434,10 @@ function roleCardHtml(node) {
 
 function roleContextHtml(node) {
   const role = nodeRole(node);
-  return `<span class="role-pick" role="group" aria-label="Take from this card">${Object.entries(ROLES).map(([key, label]) => `<button type="button" data-cvs="role:${key}" aria-pressed="${role === key}">${label}</button>`).join('')}</span><button type="button" data-cvs="take-another">Take another</button>`;
+  return `<span class="role-pick" role="group" aria-label="Take from this card. Use the left and right arrow keys to switch.">`
+    + `<button type="button" class="role-step" data-cvs="role-step" data-dir="-1" aria-label="Previous (←)" title="Previous (←)">‹</button>`
+    + Object.entries(ROLES).map(([key, label]) => `<button type="button" data-cvs="role:${key}" aria-pressed="${role === key}">${label}</button>`).join('')
+    + `<button type="button" class="role-step" data-cvs="role-step" data-dir="1" aria-label="Next (→)" title="Next (→)">›</button></span><button type="button" data-cvs="take-another">Take another</button>`;
 }
 
 async function textureCrop(ref) {
@@ -429,6 +457,19 @@ async function setNodeRole(id, role) {
     links: cvs.board.links.map(l => l.from === id && (!l.label || Object.values(ROLES).some(r => r.toLowerCase() === l.label)) ? { ...l, label: role === 'whole' ? '' : role } : l) });
   cvsRenderAll();
   cvs.sel = new Set([id]); cvsPaintSelection(); cvsPlaceContext();
+}
+
+/** ← / → on a selected card: step through Whole, Layout, Colours, Texture, Mood, with a short slide. */
+async function stepNodeRole(id, dir) {
+  const node = cvsNode(id);
+  if (!node?.refId || node.sample) return false;
+  const keys = Object.keys(ROLES);
+  const next = keys[(keys.indexOf(nodeRole(node)) + dir + keys.length) % keys.length];
+  await setNodeRole(id, next);
+  const el = cvs.nodeEls.get(id);
+  if (el?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    el.animate([{ transform: `translateX(${dir * 18}px)`, opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  return true;
 }
 
 function takeAnother(id) {
