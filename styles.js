@@ -28,20 +28,22 @@ function bumpStyle(style, change) {
 // board's picks: tap only a colour on a card and the style takes only that colour.
 // No picks for a reference means the whole image.
 const styleTakes = (style, ref) => style.picks?.[ref.id] || [];
-const takesTrait = (style, ref, row, w) => { const p = styleTakes(style, ref); return !p.length || p.includes(`${row}:${w}`) || p.includes(`Sample:${row}|${w}`); };
+const takesTrait = (style, ref, row, w) => { const p = styleTakes(style, ref); return !p.length || p.includes(`${row}:*`) || p.includes(`${row}:${w}`) || p.includes(`Sample:${row}|${w}`); };
 const takesRow = (style, ref, row) => { const p = styleTakes(style, ref); return !p.length || p.some(k => k.startsWith(row + ':') || k.startsWith(`Sample:${row}|`)); };
 // Which trait rows feed each scale.
 const scaleRows = { warmth: ['Colour', 'Mood'], vivid: ['Colour', 'Mood'], weight: ['Light'], edge: ['Texture'], busy: ['Composition', 'Mood'], space: ['Composition'], order: ['Composition'], surface: ['Texture'] };
 function takenLabel(style, ref) {
   const p = styleTakes(style, ref);
   if (!p.length) return 'Whole image';
-  const by = {};
+  const name = { Colour: 'colours', Composition: 'layout', Texture: 'texture', Mood: 'mood', Light: 'light', Subject: 'subject' };
+  const whole = [], by = {};
   for (const k of p) {
     let [row, ...rest] = k.split(':'); let w = rest.join(':');
     if (row === 'Sample') [row, w] = w.split('|');
-    (by[row === 'Composition' ? 'layout' : row.toLowerCase()] ||= []).push(w);
+    if (w === '*') { whole.push(name[row] || row.toLowerCase()); continue; }
+    (by[name[row] || row.toLowerCase()] ||= []).push(w);
   }
-  return Object.entries(by).map(([row, ws]) => `${row}: ${ws.join(', ')}`).join(' · ');
+  return [...(whole.length ? [whole.join(' and ')] : []), ...Object.entries(by).map(([row, ws]) => `${row}: ${ws.join(', ')}`)].join(' · ');
 }
 
 /** Palette, keep and avoid, worked out from the references' traits plus anything typed by hand. */
@@ -280,7 +282,9 @@ function cvsSaveStyle() {
   const refs = [], picks = {}, whole = new Set();
   for (const n of nodes) {
     if (!refs.includes(n.refId)) refs.push(n.refId);
-    const keys = n.sample ? [`${n.sample.row}:${n.sample.w}`] : (n.picked || []);
+    // A card's role (Layout, Colours, Texture, Mood) takes that whole row; tapped traits take just those.
+    const roleRows = { layout: ['Composition'], colours: ['Colour'], texture: ['Texture'], mood: ['Mood', 'Light'] };
+    const keys = n.sample ? [`${n.sample.row}:${n.sample.w}`] : roleRows[n.role] ? roleRows[n.role].map(row => `${row}:*`) : (n.picked || []);
     if (!keys.length) whole.add(n.refId);
     else picks[n.refId] = [...new Set([...(picks[n.refId] || []), ...keys])];
   }
